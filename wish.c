@@ -7,13 +7,134 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+#define MAX_ARGIT 128
 
 static void TulostaVirhe(void)
 {
     char aViesti[] = "An error has occurred\n";
     ssize_t iKirjoitettu = write(STDERR_FILENO, aViesti, strlen(aViesti));
     (void)iKirjoitettu;
+}
+
+static void VapautaPolut(char **paPolut, int iPolkuMaara)
+{
+    int i;
+
+    if (paPolut == NULL)
+    {
+        return;
+    }
+
+    for (i = 0; i < iPolkuMaara; i++)
+    {
+        free(paPolut[i]);
+    }
+
+    free(paPolut);
+}
+
+static char **AlustaOletusPolku(int *piPolkuMaara)
+{
+    char **paPolut = malloc(sizeof(char *));
+
+    if (paPolut == NULL)
+    {
+        *piPolkuMaara = 0;
+        return(NULL);
+    }
+
+    paPolut[0] = strdup("/bin");
+
+    if (paPolut[0] == NULL)
+    {
+        free(paPolut);
+        *piPolkuMaara = 0;
+        return(NULL);
+    }
+
+    *piPolkuMaara = 1;
+    return(paPolut);
+}
+
+static int PilkoArgumentit(char *aRivi, char *aArgv[], int iMaxArg)
+{
+    int iMaara = 0;
+    char *pTallenne = NULL;
+    char *pOsa = strtok_r(aRivi, " \t", &pTallenne);
+
+    while (pOsa != NULL && iMaara < iMaxArg - 1)
+    {
+        aArgv[iMaara] = pOsa;
+        iMaara++;
+        pOsa = strtok_r(NULL, " \t", &pTallenne);
+    }
+
+    aArgv[iMaara] = NULL;
+    return(iMaara);
+}
+
+static void AjaUlkoinenKomento(char *aArgv[], char **paPolut, int iPolkuMaara)
+{
+    char *pPolku = NULL;
+    int i;
+
+    if (iPolkuMaara == 0 || paPolut == NULL)
+    {
+        TulostaVirhe();
+        return;
+    }
+
+    for (i = 0; i < iPolkuMaara; i++)
+    {
+        size_t iPituus = strlen(paPolut[i]) + 1 + strlen(aArgv[0]) + 1;
+        char *aKokoPolku = malloc(iPituus);
+
+        if (aKokoPolku == NULL)
+        {
+            TulostaVirhe();
+            return;
+        }
+
+        snprintf(aKokoPolku, iPituus, "%s/%s", paPolut[i], aArgv[0]);
+
+        if (access(aKokoPolku, X_OK) == 0)
+        {
+            pPolku = aKokoPolku;
+            break;
+        }
+
+        free(aKokoPolku);
+    }
+
+    if (pPolku == NULL)
+    {
+        TulostaVirhe();
+        return;
+    }
+
+    pid_t iPid = fork();
+
+    if (iPid < 0)
+    {
+        TulostaVirhe();
+        free(pPolku);
+        return;
+    }
+
+    if (iPid == 0)
+    {
+        execv(pPolku, aArgv);
+        TulostaVirhe();
+        _exit(1);
+    }
+
+    int iTila = 0;
+    waitpid(iPid, &iTila, 0);
+    free(pPolku);
 }
 
 int main(int argc, char *argv[])
@@ -23,6 +144,8 @@ int main(int argc, char *argv[])
     size_t iKoko = 0;
     ssize_t iLuetut;
     int iBatchTila = 0;
+    int iPolkuMaara = 0;
+    char **paPolut = NULL;
 
     if (argc > 2)
     {
@@ -43,8 +166,25 @@ int main(int argc, char *argv[])
         iBatchTila = 1;
     }
 
+    paPolut = AlustaOletusPolku(&iPolkuMaara);
+
+    if (paPolut == NULL)
+    {
+        TulostaVirhe();
+
+        if (pSyote != stdin)
+        {
+            fclose(pSyote);
+        }
+
+        exit(1);
+    }
+
     while (1)
     {
+        char *aArgv[MAX_ARGIT];
+        int iArgMaara;
+
         if (iBatchTila == 0)
         {
             printf("wish> ");
@@ -64,28 +204,76 @@ int main(int argc, char *argv[])
             aRivi[iLuetut - 1] = '\0';
         }
 
-        /* Ohitetaan tyhjat tai pelkkaa valilyontia sisaltavat rivit */
-        char *pSiivottu = aRivi;
-        while (*pSiivottu == ' ' || *pSiivottu == '\t')
-        {
-            pSiivottu++;
-        }
-
-        if (*pSiivottu == '\0')
+        iArgMaara = PilkoArgumentit(aRivi, aArgv, MAX_ARGIT);
+        
+        if (iArgMaara == 0)
         {
             continue;
         }
 
-        /* Alustava exit-tarkistus */
-        if (strcmp(pSiivottu, "exit") == 0)
+        if (strcmp(aArgv[0], "exit") == 0)
         {
+            if (iArgMaara != 1)
+            {
+                TulostaVirhe();
+                continue;
+            }
+
             break;
         }
 
-        TulostaVirhe();
+        if (strcmp(aArgv[0], "cd") == 0)
+        {
+            if (iArgMaara != 2 || chdir(aArgv[1]) != 0)
+            {
+                TulostaVirhe();
+            }
+
+            continue;
+        }
+
+        if (strcmp(aArgv[0], "path") == 0)
+        {
+            VapautaPolut(paPolut, iPolkuMaara);
+            paPolut = NULL;
+            iPolkuMaara = 0;
+
+            if (iArgMaara > 1)
+            {
+                int i;
+                paPolut = malloc(sizeof(char *) * (size_t)(iArgMaara - 1));
+
+                if (paPolut == NULL)
+                {
+                    TulostaVirhe();
+                    continue;
+                }
+
+                for (i = 1; i < iArgMaara; i++)
+                {
+                    paPolut[i - 1] = strdup(aArgv[i]);
+
+                    if (paPolut[i - 1] == NULL)
+                    {
+                        VapautaPolut(paPolut, i - 1);
+                        paPolut = NULL;
+                        iPolkuMaara = 0;
+                        TulostaVirhe();
+                        break;
+                    }
+
+                    iPolkuMaara++;
+                }
+            }
+
+            continue;
+        }
+
+        AjaUlkoinenKomento(aArgv, paPolut, iPolkuMaara);
     }
 
     free(aRivi);
+    VapautaPolut(paPolut, iPolkuMaara);
 
     if (pSyote != stdin)
     {
