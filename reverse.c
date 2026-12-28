@@ -1,6 +1,6 @@
 /* Käyttöjärjestelmät ja systeemiohjelmointi */
 /* Jose Näkki & Aaron Mäkinen */
-/* 20.12.2026 */
+/* 28.12.2026 */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +12,7 @@
 typedef struct Solmu
 {
     char *aRivi;              /* Rivin merkkijono omassa puskurissa */
-    struct Solmu *pSeuraava;  /* Osoitin seuraavaan (aiemmin luettuun) solmuun */
+    struct Solmu *pSeuraava;  /* Osoitin seuraavaan solmuun */
 } SOLMU;
 
 /* Vapauttaa koko linkitetyn listan ja sen rivipuskurit */
@@ -48,7 +48,7 @@ int main(int argc, char *argv[])
     FILE *pSisaan = stdin;    /* Oletuksena luetaan standardisyötteestä */
     FILE *pUlos = stdout;     /* Oletuksena tulostetaan standarditulosteeseen */
 
-    SOLMU *pAlku = NULL;      /* LIFO-listan kärki (viimeisin rivi) */
+    SOLMU *pAlku = NULL;
     SOLMU *pUusi = NULL;
     SOLMU *pNykyinen = NULL;
 
@@ -56,14 +56,14 @@ int main(int argc, char *argv[])
     size_t iKoko = 0;         /* Puskurin varattu koko */
     ssize_t iLuetut = 0;      /* Viimeksi luetun rivin pituus */
 
-    /* Tarkistetaan komentoriviargumenttien määrä */
+    /* Tarkistetaan argumenttien määrä */
     if (argc > 3)
     {
         fprintf(stderr, "usage: reverse <input> <output>\n");
         return 1;
     }
 
-    /* Avataan syötetiedosto, jos sellainen annettiin */
+    /* Avataan syötetiedosto, jos annettu */
     if (argc >= 2)
     {
         pSisaan = fopen(argv[1], "r");
@@ -74,7 +74,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    /* Jos sekä syöte- että tulostustiedosto on annettu, estetään ylikirjoitus */
+    /* Jos syöte ja tulostustiedosto on annettu, estetään ylikirjoitus */
     if (argc == 3)
     {
         struct stat TiedostoIn;
@@ -127,12 +127,12 @@ int main(int argc, char *argv[])
 
         memcpy(pUusi->aRivi, aRivi, (size_t)iLuetut + 1);
 
-        /* Päivitetään kärki osoittamaan uuteen solmuun */
+        /* Päivitetään osoittamaan uuteen solmuun */
         pUusi->pSeuraava = pAlku;
         pAlku = pUusi;
     }
 
-    /* Varmistetaan, ettei silmukka katkennut varsinaiseen lukuvirheeseen */
+    /* Varmistetaan, ettei silmukka katkennut lukuvirheeseen */
     if (ferror(pSisaan))
     {
         fprintf(stderr, "error: reading input failed\n");
@@ -153,7 +153,7 @@ int main(int argc, char *argv[])
         pNykyinen = pNykyinen->pSeuraava;
     }
 
-    /* Siivotaan muisti ja tiedostokahvat */
+    /* Siivotaan muisti */
     TyhjennaLista(pAlku);
     SuljeTiedostot(pSisaan, pUlos);
 
