@@ -1,22 +1,22 @@
-// my unzip will open files that was compressed with my zip
+// my-unzip pystyy purkaamaa my-zip ohjelmalla pakatut tiedostot
 #include <stdio.h> 
 
 #include <stdlib.h>
 
-int main(int argumentscount, char *arguments[])
+int main(int iArgumentscount, char *aArguments[])
 {
     
-    if (argumentscount < 2) {
+    if (iArgumentscount < 2) {
 
 
         printf("my-unzip: file1 [file2 ...]\n");
         exit(1);
     }
 
-    for (int numbers = 1; numbers < argumentscount; numbers++) {
-        FILE *file = fopen(arguments[numbers], "r");
+    for (int iNumbers = 1; iNumbers < iArgumentscount; iNumbers++) {
+        FILE *pFile = fopen(aArguments[iNumbers], "r");
 
-        if (file == NULL) {
+        if (pFile == NULL) {
 
             printf("my-unzip: cannot open file\n");
             exit(1);
@@ -24,19 +24,19 @@ int main(int argumentscount, char *arguments[])
         }
 
 
-        int countti;
-        char letteri;
+        int iCountti;
+        char cLetteri;
 
-        // will read the 4 byte count and then it will read 1 byte letter
-        while (fread(&countti, sizeof(int), 1, file) == 1 && fread(&letteri, sizeof(char), 1, file) == 1) {
+        // Lukee 4 tavun lukumäärän ja sitten 1 tavun kirjaimen
+        while (fread(&iCountti, sizeof(int), 1, pFile) == 1 && fread(&cLetteri, sizeof(char), 1, pFile) == 1) {
           
-            for (int i = 0; i < countti; i++) {
+            for (int i = 0; i < iCountti; i++) {
 
-                printf("%c", letteri); //prints the letter as many times as count value is
+                printf("%c", cLetteri); // Tulostaa kirjaime niin monta kertaa kuin lukumäärä  on
             }
         }
 
-        fclose(file);
+        fclose(pFile);
     }
 
     return 0;

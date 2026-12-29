@@ -1,53 +1,54 @@
-// file prints lines that has contains the search term
+// my-grep.c Tulostaa rivei, joilla hakusana esiintyy 
 #include <stdio.h>
 #include <stdlib.h>
 
 
-int contains(char *linee, char *term) //returns 1 if the term is somewhere and otherwise it give 0 back
+int contains(char *pLinee, char *pTerm) // palauttaa 1 jos haettava sana löytyy riviltä ja muuten se palauttaaa 0
 {
-    // tries every position of the line as the starting point
-    for (int startting = 0; linee[startting] != '\0'; startting++) {
-        int sameletter = 0;
+    // Koklaa rivin jokasta kohtaa aloituskohtana
+    for (int iStartting = 0; pLinee[iStartting] != '\0'; iStartting++) {
+        int iSameletter = 0;
 
-        while (term[sameletter] != '\0' && linee[startting + sameletter] == term[sameletter]) {
-            sameletter++;
-        } //how many letter in row  is the same
+        while (pTerm[iSameletter] != '\0' && pLinee[iStartting + iSameletter] == pTerm[iSameletter]) {
+            iSameletter++;
+        } // Laskee et monta peräkkäistä kirjainta on samoja
 
-        if (term[sameletter] == '\0') {
+        if (pTerm[iSameletter] == '\0') {
             return 1;
-        }//it was found
+
+        }// Hakusana löyty
     }
     return 0;
 }
 
-void search(FILE *file, char *term) //reads line by line the file and then prints the matching lines there
+void search(FILE *pFile, char *pTerm) // Lukee tiedostoo rivi kerrallaan ja tulostaa rivit, joilla hakusana on
 {
-    char *linee = NULL;
+    char *pLinee = NULL;
     size_t size = 0;
 
-    while (getline(&linee, &size, file) != -1) { 
-        if (contains(linee, term)) {
+    while (getline(&pLinee, &size, pFile) != -1) { 
+        if (contains(pLinee, pTerm)) {
 
 
 
-            printf("%s", linee);
-        } //lines can be any lenght, get line makes bigger line when it is needed
+            printf("%s", pLinee);
+        } // Rivi voi olla minkä pituinen tahansa ja getline kasvattaa puskurii kun tarvii
     }
 
-    free(linee);
+    free(pLinee);
 }
 
-int main(int argumentscount, char *arguments[])
+int main(int iArgumentscount, char *aArguments[])
 {
 
-    if (argumentscount < 2) {
-        printf("my-grep: searchterm [file ...]\n"); //searchterm required
+    if (iArgumentscount < 2) {
+        printf("my-grep: searchterm [file ...]\n"); // Hakusana on pakollinen
         exit(1);
     }
 
-    // no files given, so read what the user types or pipes in
-    if (argumentscount == 2) {
-        search(stdin, arguments[1]);
+    // Tässä iedostoja ei annettu, joten katsotaan käyttäjän syötettä
+    if (iArgumentscount == 2) {
+        search(stdin, aArguments[1]);
         return 0;
      }
 
@@ -56,16 +57,17 @@ int main(int argumentscount, char *arguments[])
 
 
 
-    // arguments[1] is the search term, so the files start from 2
-    for (int number = 2; number < argumentscount; number++) {
-        FILE *file = fopen(arguments[number], "r");
-        if (file == NULL) {
+    // aArguments[1] = hakusana täten tiedostot alkaa indeksistä 2
+    for (int iNumber = 2; iNumber < iArgumentscount; iNumber++) {
+        FILE *pFile = fopen(aArguments[iNumber], "r");
+        if (pFile == NULL) {
             printf("my-grep: cannot open file\n");
-            exit(1);  //arguents are
+
+            exit(1);  // Tiedostoa ei voitu avaa
         }
 
-        search(file, arguments[1]);
-        fclose(file);
+        search(pFile, aArguments[1]);
+        fclose(pFile);
     }
 
     return 0;

@@ -1,63 +1,63 @@
-// my-zip compresses files with run legnt compressing
+//pakka tiedostoja run length koodauksella
 #include <stdio.h>
 #include <stdlib.h>
 
 
-void writelettericountti(int countti, char letteri) //this writes count as 4 bytes and then leter as 1
+void writelettericountti(int iCountti, char cLetteri) // Kirjottaa lukumäärän 4 tavuna ja sitten kirjain 1 tavu
 {
-    if (countti > 0) {
+    if (iCountti > 0) {
 
 
-        fwrite(&countti, sizeof(int), 1, stdout); //int takes 4 nytesd
-        fwrite(&letteri, sizeof(char), 1, stdout);
+        fwrite(&iCountti, sizeof(int), 1, stdout); // int vie 4 tavua
+        fwrite(&cLetteri, sizeof(char), 1, stdout);
     }
 }
 
-int main(int argumentscountti, char *arguments[])
+int main(int iArgumentscount, char *aArguments[])
 {
     
-    if (argumentscountti < 2) {
+    if (iArgumentscount < 2) {
 
         printf("my-zip: file1 [file2 ...]\n");
-        exit(1); //file required
+        exit(1); // vähintään yks tiedosto on pakollinen
     }
 
-    // here outside the loop so that the run can continue the next file
-    int countti = 0;
-    char previous = '\0';
+    // Silmukan ulkopuolel jotta sama jakso psytyy jatkua seuraavassa tiedostossa
+    int iCountti = 0;
+    char cPrevious = '\0';
 
 
-    for (int numbers = 1; numbers < argumentscountti; numbers++) {
-        FILE *file = fopen(arguments[numbers], "r");
-        if (file == NULL) {
+    for (int iNumbers = 1; iNumbers < iArgumentscount; iNumbers++) {
+        FILE *pFile = fopen(aArguments[iNumbers], "r");
+        if (pFile == NULL) {
 
             printf("my-zip: cannot open file\n");
             exit(1);
         }
 
         
-        char letteri;  //will read one letter every time until the file will end
+        char cLetteri;  // Lukee kirjaimen kerrallaan ja loppuu kun tiedosto loppuu
 
-        while (fread(&letteri, sizeof(char), 1, file) == 1) {
-            if (letteri == previous) {
+        while (fread(&cLetteri, sizeof(char), 1, pFile) == 1) {
+            if (cLetteri == cPrevious) {
 
 
-                countti++;
+                iCountti++;
             } else {
                
-                writelettericountti(countti, previous);
-                previous = letteri;
+                writelettericountti(iCountti, cPrevious);
+                cPrevious = cLetteri;
 
-                countti = 1;
-		// the letter changes so the old run is now finished
+                iCountti = 1;
+		// kirjain vaihtui joten edellinen jakso on valmis
             }
         }
 
-        fclose(file);
+        fclose(pFile);
     }
 
     
-    writelettericountti(countti, previous);  // waits for last run to be writtren
+    writelettericountti(iCountti, cPrevious);  // Viimein jakso on vielä kirjoittamatta
 
     return 0;
 }

@@ -1,15 +1,15 @@
-// my-cat prints whats inside the file
+//tulostaa tiedostojen sisällön
 #include <stdio.h>
 #include <stdlib.h>
 
-int main(int argumentscount, char *arguments[])
+int main(int iArgumentscount, char *aArguments[])
 {
-    char buffer[4096];
+    char aBuffer[4096];
 
-    //arguments[0] is the name of the  program so the files starts from 1
-    for (int number = 1; number < argumentscount; number++) {
-        FILE *file = fopen(arguments[number], "r");
-        if (file == NULL) {
+    // aArguments[0] ohjelman nimi ja tiedostot alkaa ykkösestä
+    for (int iNumber = 1; iNumber < iArgumentscount; iNumber++) {
+        FILE *pFile = fopen(aArguments[iNumber], "r");
+        if (pFile == NULL) {
             
 	printf("my-cat: cannot open file\n");
             exit(1);
@@ -17,12 +17,12 @@ int main(int argumentscount, char *arguments[])
 
 
 
-        //reads one line when it is its turn until the file ends
-        while (fgets(buffer, sizeof(buffer), file) != NULL) {
-            printf("%s", buffer);
+        // Lukee rivii kerrallaa kunnes tiedosto loppuu
+        while (fgets(aBuffer, sizeof(aBuffer), pFile) != NULL) {
+            printf("%s", aBuffer);
         }
 
-        fclose(file);
+        fclose(pFile);
     }
 
     return 0;
