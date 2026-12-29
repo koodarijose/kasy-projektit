@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #define MAX_ARGIT 128
+#define MAX_TAUSTAPROSESSIT 128
 
 static void TulostaVirhe(void)
 {
@@ -103,43 +104,46 @@ static int JaaUudelleenohjaus(char *aKomento, char **ppKomentoOsa, char **ppTied
     return(0);
 }
 
-static void AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char **paPolut, int iPolkuMaara)
+static char *EtsiSuoritettava(const char *pKomento, char **paPolut, int iPolkuMaara)
 {
-    char *pPolku = NULL;
     int i;
 
     if (iPolkuMaara == 0 || paPolut == NULL)
     {
-        TulostaVirhe();
-        return;
+        return(NULL);
     }
 
     for (i = 0; i < iPolkuMaara; i++)
     {
-        size_t iPituus = strlen(paPolut[i]) + 1 + strlen(aArgv[0]) + 1;
+        size_t iPituus = strlen(paPolut[i]) + 1 + strlen(pKomento) + 1;
         char *aKokoPolku = malloc(iPituus);
 
         if (aKokoPolku == NULL)
         {
-            TulostaVirhe();
-            return;
+            return(NULL);
         }
 
-        snprintf(aKokoPolku, iPituus, "%s/%s", paPolut[i], aArgv[0]);
+        snprintf(aKokoPolku, iPituus, "%s/%s", paPolut[i], pKomento);
 
         if (access(aKokoPolku, X_OK) == 0)
         {
-            pPolku = aKokoPolku;
-            break;
+            return(aKokoPolku);
         }
 
         free(aKokoPolku);
     }
 
+    return(NULL);
+}
+
+static pid_t AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char **paPolut, int iPolkuMaara)
+{
+    char *pPolku = EtsiSuoritettava(aArgv[0], paPolut, iPolkuMaara);
+    
     if (pPolku == NULL)
     {
         TulostaVirhe();
-        return;
+        return(-1);
     }
 
     pid_t iPid = fork();
@@ -148,7 +152,7 @@ static void AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char *
     {
         TulostaVirhe();
         free(pPolku);
-        return;
+        return(-1);
     }
 
     if (iPid == 0)
@@ -178,9 +182,8 @@ static void AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char *
         _exit(1);
     }
 
-    int iTila = 0;
-    waitpid(iPid, &iTila, 0);
     free(pPolku);
+    return(iPid);
 }
 
 int main(int argc, char *argv[])
@@ -228,13 +231,11 @@ int main(int argc, char *argv[])
 
     while (1)
     {
-        char *aArgv[MAX_ARGIT];
-        char *aTiedostoArgv[MAX_ARGIT];
-        char *pKomentoOsa = NULL;
-        char *pTiedostoOsa = NULL;
-        const char *pKohdeTiedosto = NULL;
-        int iArgMaara;
-        int iTiedostoArgMaara;
+        pid_t aLapset[MAX_TAUSTAPROSESSIT];
+        int iLapsiMaara = 0;
+        int iLopetaShell = 0;
+        char *pTallenneRivi = NULL;
+        char *pSegmentti = NULL;
 
         if (iBatchTila == 0)
         {
@@ -255,90 +256,140 @@ int main(int argc, char *argv[])
             aRivi[iLuetut - 1] = '\0';
         }
 
-        if (JaaUudelleenohjaus(aRivi, &pKomentoOsa, &pTiedostoOsa) != 0)
-        {
-            TulostaVirhe();
-            continue;
-        }
+        pSegmentti = strtok_r(aRivi, "&", &pTallenneRivi);
 
-        iArgMaara = PilkoArgumentit(aRivi, aArgv, MAX_ARGIT);
-        
-        if (pTiedostoOsa != NULL)
+        while (pSegmentti != NULL)
         {
-            iTiedostoArgMaara = PilkoArgumentit(pTiedostoOsa, aTiedostoArgv, MAX_ARGIT);
+            char *aArgv[MAX_ARGIT];
+            char *aTiedostoArgv[MAX_ARGIT];
+            char *pKomentoOsa = NULL;
+            char *pTiedostoOsa = NULL;
+            const char *pKohdeTiedosto = NULL;
+            int iArgMaara;
+            int iTiedostoArgMaara;
 
-            if (iArgMaara == 0 || iTiedostoArgMaara != 1)
+            if (JaaUudelleenohjaus(pSegmentti, &pKomentoOsa, &pTiedostoOsa) != 0)
             {
                 TulostaVirhe();
+                pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
                 continue;
             }
 
-            pKohdeTiedosto = aTiedostoArgv[0];
-        }
-        else if (iArgMaara == 0)
-        {
-            continue;
-        }
+            iArgMaara = PilkoArgumentit(pKomentoOsa, aArgv, MAX_ARGIT);
 
-        if (strcmp(aArgv[0], "exit") == 0)
-        {
-            if (iArgMaara != 1)
+            if (pTiedostoOsa != NULL)
             {
-                TulostaVirhe();
-                continue;
-            }
+                iTiedostoArgMaara = PilkoArgumentit(pTiedostoOsa, aTiedostoArgv, MAX_ARGIT);
 
-            break;
-        }
-
-        if (strcmp(aArgv[0], "cd") == 0)
-        {
-            if (iArgMaara != 2 || chdir(aArgv[1]) != 0)
-            {
-                TulostaVirhe();
-            }
-
-            continue;
-        }
-
-        if (strcmp(aArgv[0], "path") == 0)
-        {
-            VapautaPolut(paPolut, iPolkuMaara);
-            paPolut = NULL;
-            iPolkuMaara = 0;
-
-            if (iArgMaara > 1)
-            {
-                int i;
-                paPolut = malloc(sizeof(char *) * (size_t)(iArgMaara - 1));
-
-                if (paPolut == NULL)
+                if (iArgMaara == 0 || iTiedostoArgMaara != 1)
                 {
                     TulostaVirhe();
+                    pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
                     continue;
                 }
 
-                for (i = 1; i < iArgMaara; i++)
-                {
-                    paPolut[i - 1] = strdup(aArgv[i]);
-
-                    if (paPolut[i - 1] == NULL)
-                    {
-                        VapautaPolut(paPolut, i - 1);
-                        paPolut = NULL;
-                        iPolkuMaara = 0;
-                        TulostaVirhe();
-                        break;
-                    }
-
-                    iPolkuMaara++;
-                }
+                pKohdeTiedosto = aTiedostoArgv[0];
+            }
+            else if (iArgMaara == 0)
+            {
+                pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
+                continue;
             }
 
-            continue;
+            if (strcmp(aArgv[0], "exit") == 0)
+            {
+                if (iArgMaara != 1)
+                {
+                    TulostaVirhe();
+                }
+                else
+                {
+                    iLopetaShell = 1;
+                    break;
+                }
+
+                pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
+                continue;
+            }
+
+            if (strcmp(aArgv[0], "cd") == 0)
+            {
+                if (iArgMaara != 2 || chdir(aArgv[1]) != 0)
+                {
+                    TulostaVirhe();
+                }
+
+                pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
+                continue;
+            }
+
+            if (strcmp(aArgv[0], "path") == 0)
+            {
+                VapautaPolut(paPolut, iPolkuMaara);
+                paPolut = NULL;
+                iPolkuMaara = 0;
+
+                if (iArgMaara > 1)
+                {
+                    int i;
+                    paPolut = malloc(sizeof(char *) * (size_t)(iArgMaara - 1));
+
+                    if (paPolut == NULL)
+                    {
+                        TulostaVirhe();
+                        pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
+                        continue;
+                    }
+
+                    for (i = 1; i < iArgMaara; i++)
+                    {
+                        paPolut[i - 1] = strdup(aArgv[i]);
+
+                        if (paPolut[i - 1] == NULL)
+                        {
+                            VapautaPolut(paPolut, i - 1);
+                            paPolut = NULL;
+                            iPolkuMaara = 0;
+                            TulostaVirhe();
+                            break;
+                        }
+
+                        iPolkuMaara++;
+                    }
+                }
+
+                pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
+                continue;
+            }
+
+            if (iLapsiMaara < MAX_TAUSTAPROSESSIT)
+            {
+                pid_t iPid = AjaUlkoinenKomento(aArgv, pKohdeTiedosto, paPolut, iPolkuMaara);
+
+                if (iPid > 0)
+                {
+                    aLapset[iLapsiMaara] = iPid;
+                    iLapsiMaara++;
+                }
+            }
+            else
+            {
+                TulostaVirhe();
+            }
+
+            pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
         }
 
-        AjaUlkoinenKomento(aArgv, pKohdeTiedosto, paPolut, iPolkuMaara);
+        for (int i = 0; i < iLapsiMaara; i++)
+        {
+            int iTila = 0;
+            waitpid(aLapset[i], &iTila, 0);
+        }
+
+        if (iLopetaShell != 0)
+        {
+            break;
+        }
     }
 
     free(aRivi);
