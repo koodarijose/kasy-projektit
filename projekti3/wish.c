@@ -2,6 +2,9 @@
     Käyttöjärjestelmät ja systeemiohjelmointi
     Jose Näkki & Aaron Mäkinen
     29.12.2026
+
+    Unix Shell (wish)
+
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -14,9 +17,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define MAX_ARGIT 128
-#define MAX_TAUSTAPROSESSIT 128
+#define MAX_ARGIT 128               /* Enimmäismäärä argumentteja per komento */
+#define MAX_TAUSTAPROSESSIT 128     /* Enimmäismäärä rinnakkaisia lapsiprosesseja */
 
+/* Tulostaa virheilmoituksen */ 
 static void TulostaVirhe(void)
 {
     char aViesti[] = "An error has occurred\n";
@@ -24,6 +28,7 @@ static void TulostaVirhe(void)
     (void)iKirjoitettu;
 }
 
+/* Vapauttaa polkujen muistin */
 static void VapautaPolut(char **paPolut, int iPolkuMaara)
 {
     int i;
@@ -41,6 +46,8 @@ static void VapautaPolut(char **paPolut, int iPolkuMaara)
     free(paPolut);
 }
 
+/* Alustaa oletushakupoluksi /bin-hakemiston */
+/* Palauttaa taulukon osoittimen ja asettaa polkujen määrän *piPolkuMaara-muuttujaan */
 static char **AlustaOletusPolku(int *piPolkuMaara)
 {
     char **paPolut = malloc(sizeof(char *));
@@ -64,6 +71,8 @@ static char **AlustaOletusPolku(int *piPolkuMaara)
     return(paPolut);
 }
 
+/* Pilkkoo välilyönneillä ja tabulaattoreilla erotetun merkkijonon argv-taulukoksi */
+/* Palauttaa löydettyjen argumenttien määrän */
 static int PilkoArgumentit(char *aRivi, char *aArgv[], int iMaxArg)
 {
     int iMaara = 0;
@@ -81,6 +90,8 @@ static int PilkoArgumentit(char *aRivi, char *aArgv[], int iMaxArg)
     return(iMaara);
 }
 
+/* Jakaa komennon ja mahdollisen '>' -uudelleenohjauksen kohdetiedoston */
+/* Palauttaa 0 onnistuessa ja -1 jos uudelleenohjausmerkkejä on useampia */
 static int JaaUudelleenohjaus(char *aKomento, char **ppKomentoOsa, char **ppTiedostoOsa)
 {
     char *pMerkki = strchr(aKomento, '>');
@@ -104,6 +115,8 @@ static int JaaUudelleenohjaus(char *aKomento, char **ppKomentoOsa, char **ppTied
     return(0);
 }
 
+/* Etsii suoritettavan binäärin hakupolusta X_OK-käyttöoikeudella */
+/* Palauttaa dynaamisesti varatun polun tai NULL, jos ohjelmaa ei löydy */
 static char *EtsiSuoritettava(const char *pKomento, char **paPolut, int iPolkuMaara)
 {
     int i;
@@ -136,6 +149,9 @@ static char *EtsiSuoritettava(const char *pKomento, char **paPolut, int iPolkuMa
     return(NULL);
 }
 
+/* Käynnistää ulkoisen komennon lapsiprosessissa execv-kutsulla */
+/* Jos pKohdeTiedosto on annettu, ohjaa sekä stdoutin että stderrin tiedostoon */
+/* Palauttaa lapsiprosessin PID:n tai -1 virhetilanteessa */
 static pid_t AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char **paPolut, int iPolkuMaara)
 {
     char *pPolku = EtsiSuoritettava(aArgv[0], paPolut, iPolkuMaara);
@@ -157,6 +173,7 @@ static pid_t AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char 
 
     if (iPid == 0)
     {
+        /* Uudelleenohjaus katkaisee olemassa olevan tiedoston ja korvaa molemmat virrat */
         if (pKohdeTiedosto != NULL)
         {
             int iFd = open(pKohdeTiedosto, O_WRONLY | O_CREAT | O_TRUNC, 0666);
@@ -196,6 +213,7 @@ int main(int argc, char *argv[])
     int iPolkuMaara = 0;
     char **paPolut = NULL;
 
+    /* Hyväksytään vain vuorovaikutteinen tila (0 arg) tai eräajo (1 arg) */
     if (argc > 2)
     {
         TulostaVirhe();
@@ -256,6 +274,7 @@ int main(int argc, char *argv[])
             aRivi[iLuetut - 1] = '\0';
         }
 
+        /* Pilkotaan rivi '&'-merkillä rinnakkaisiksi komento-segmenteiksi */
         pSegmentti = strtok_r(aRivi, "&", &pTallenneRivi);
 
         while (pSegmentti != NULL)
@@ -277,6 +296,7 @@ int main(int argc, char *argv[])
 
             iArgMaara = PilkoArgumentit(pKomentoOsa, aArgv, MAX_ARGIT);
 
+            /* Validoidaan uudelleenohjauksen molemmat puolet */
             if (pTiedostoOsa != NULL)
             {
                 iTiedostoArgMaara = PilkoArgumentit(pTiedostoOsa, aTiedostoArgv, MAX_ARGIT);
@@ -296,6 +316,7 @@ int main(int argc, char *argv[])
                 continue;
             }
 
+            /* Sisäinen komento exit */
             if (strcmp(aArgv[0], "exit") == 0)
             {
                 if (iArgMaara != 1)
@@ -312,6 +333,7 @@ int main(int argc, char *argv[])
                 continue;
             }
 
+            /* Sisäinen komento cd */
             if (strcmp(aArgv[0], "cd") == 0)
             {
                 if (iArgMaara != 2 || chdir(aArgv[1]) != 0)
@@ -323,6 +345,7 @@ int main(int argc, char *argv[])
                 continue;
             }
 
+            /* Sisäinen komento path */
             if (strcmp(aArgv[0], "path") == 0)
             {
                 VapautaPolut(paPolut, iPolkuMaara);
@@ -362,6 +385,7 @@ int main(int argc, char *argv[])
                 continue;
             }
 
+            /* Ulkoiset komennot käynnistetään rinnan ja kerätään odotettaviksi */
             if (iLapsiMaara < MAX_TAUSTAPROSESSIT)
             {
                 pid_t iPid = AjaUlkoinenKomento(aArgv, pKohdeTiedosto, paPolut, iPolkuMaara);
@@ -380,6 +404,7 @@ int main(int argc, char *argv[])
             pSegmentti = strtok_r(NULL, "&", &pTallenneRivi);
         }
 
+        /* Odotetaan kaikki käynnistetyt rinnakkaiset lapsiprosessit ennen uutta kehotetta */
         for (int i = 0; i < iLapsiMaara; i++)
         {
             int iTila = 0;
