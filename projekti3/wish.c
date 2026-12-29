@@ -1,9 +1,12 @@
 /*
     Käyttöjärjestelmät ja systeemiohjelmointi
     Jose Näkki & Aaron Mäkinen
-    28.12.2026
+    29.12.2026
  */
 
+#define _POSIX_C_SOURCE 200809L
+
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,7 +80,30 @@ static int PilkoArgumentit(char *aRivi, char *aArgv[], int iMaxArg)
     return(iMaara);
 }
 
-static void AjaUlkoinenKomento(char *aArgv[], char **paPolut, int iPolkuMaara)
+static int JaaUudelleenohjaus(char *aKomento, char **ppKomentoOsa, char **ppTiedostoOsa)
+{
+    char *pMerkki = strchr(aKomento, '>');
+
+    if (pMerkki == NULL)
+    {
+        *ppKomentoOsa = aKomento;
+        *ppTiedostoOsa = NULL;
+        return(0);
+    }
+
+    /* Useampi '>' ei ole sallittu */
+    if (strchr(pMerkki + 1, '>') != NULL)
+    {
+        return(-1);
+    }
+
+    *pMerkki = '\0';
+    *ppKomentoOsa = aKomento;
+    *ppTiedostoOsa = pMerkki + 1;
+    return(0);
+}
+
+static void AjaUlkoinenKomento(char *aArgv[], const char *pKohdeTiedosto, char **paPolut, int iPolkuMaara)
 {
     char *pPolku = NULL;
     int i;
@@ -127,6 +153,26 @@ static void AjaUlkoinenKomento(char *aArgv[], char **paPolut, int iPolkuMaara)
 
     if (iPid == 0)
     {
+        if (pKohdeTiedosto != NULL)
+        {
+            int iFd = open(pKohdeTiedosto, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+
+            if (iFd < 0)
+            {
+                TulostaVirhe();
+                _exit(1);
+            }
+
+            if (dup2(iFd, STDOUT_FILENO) < 0 || dup2(iFd, STDERR_FILENO) < 0)
+            {
+                close(iFd);
+                TulostaVirhe();
+                _exit(1);
+            }
+
+            close(iFd);
+        }
+
         execv(pPolku, aArgv);
         TulostaVirhe();
         _exit(1);
@@ -183,7 +229,12 @@ int main(int argc, char *argv[])
     while (1)
     {
         char *aArgv[MAX_ARGIT];
+        char *aTiedostoArgv[MAX_ARGIT];
+        char *pKomentoOsa = NULL;
+        char *pTiedostoOsa = NULL;
+        const char *pKohdeTiedosto = NULL;
         int iArgMaara;
+        int iTiedostoArgMaara;
 
         if (iBatchTila == 0)
         {
@@ -204,9 +255,27 @@ int main(int argc, char *argv[])
             aRivi[iLuetut - 1] = '\0';
         }
 
+        if (JaaUudelleenohjaus(aRivi, &pKomentoOsa, &pTiedostoOsa) != 0)
+        {
+            TulostaVirhe();
+            continue;
+        }
+
         iArgMaara = PilkoArgumentit(aRivi, aArgv, MAX_ARGIT);
         
-        if (iArgMaara == 0)
+        if (pTiedostoOsa != NULL)
+        {
+            iTiedostoArgMaara = PilkoArgumentit(pTiedostoOsa, aTiedostoArgv, MAX_ARGIT);
+
+            if (iArgMaara == 0 || iTiedostoArgMaara != 1)
+            {
+                TulostaVirhe();
+                continue;
+            }
+
+            pKohdeTiedosto = aTiedostoArgv[0];
+        }
+        else if (iArgMaara == 0)
         {
             continue;
         }
@@ -269,7 +338,7 @@ int main(int argc, char *argv[])
             continue;
         }
 
-        AjaUlkoinenKomento(aArgv, paPolut, iPolkuMaara);
+        AjaUlkoinenKomento(aArgv, pKohdeTiedosto, paPolut, iPolkuMaara);
     }
 
     free(aRivi);
