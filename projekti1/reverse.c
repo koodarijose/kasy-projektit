@@ -69,7 +69,7 @@ int main(int argc, char *argv[])
         pSisaan = fopen(argv[1], "r");
         if (pSisaan == NULL)
         {
-            fprintf(stderr, "error: cannot open file '%s'\n", argv[1]);
+            fprintf(stderr, "reverse: cannot open file '%s'\n", argv[1]);
             return 1;
         }
     }
@@ -85,7 +85,7 @@ int main(int argc, char *argv[])
             if (TiedostoIn.st_ino == TiedostoOut.st_ino &&
                 TiedostoIn.st_dev == TiedostoOut.st_dev)
             {
-                fprintf(stderr, "Input and output file must differ\n");
+                fprintf(stderr, "reverse: input and output file must differ\n");
                 SuljeTiedostot(pSisaan, pUlos);
                 return 1;
             }
@@ -94,7 +94,7 @@ int main(int argc, char *argv[])
         pUlos = fopen(argv[2], "w");
         if (pUlos == NULL)
         {
-            fprintf(stderr, "error: cannot open file '%s'\n", argv[2]);
+            fprintf(stderr, "reverse: cannot open file '%s'\n", argv[2]);
             SuljeTiedostot(pSisaan, pUlos);
             return 1;
         }
@@ -135,7 +135,7 @@ int main(int argc, char *argv[])
     /* Varmistetaan, ettei silmukka katkennut lukuvirheeseen */
     if (ferror(pSisaan))
     {
-        fprintf(stderr, "error: reading input failed\n");
+        fprintf(stderr, "reverse: reading input failed\n");
         free(aRivi);
         TyhjennaLista(pAlku);
         SuljeTiedostot(pSisaan, pUlos);
